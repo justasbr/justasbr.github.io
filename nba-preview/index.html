@@ -272,7 +272,9 @@ h1{font-size:2.1rem}h2{font-size:1.3rem}.dek{font-size:.98rem}
 .tv-sub{font-size:.66rem;text-transform:uppercase;letter-spacing:1px;color:var(--ink-2);margin:14px 0 2px}
 .tv-bar{display:inline-block;width:52px;height:8px;background:var(--rule-2);vertical-align:middle;margin-right:6px}
 .tv-bar i{display:block;height:100%}
-.tv-vs{padding-left:6px;padding-right:6px}.tv-vs.tv-real span{outline:1.5px solid currentColor;outline-offset:2px;border-radius:2px}
+.tv-wk{display:inline-flex;gap:3px;vertical-align:middle}.tv-wk i{display:block;width:14px;height:14px;border-radius:3px}
+.tv-wk i.won{background:rgb(47,143,94)}.tv-wk i.lost{background:rgb(232,116,59)}.tv-wk i.tied{background:var(--rule)}.tv-wk i.none{background:none;box-shadow:inset 0 0 0 1px var(--rule)}
+.tv-wk i.real{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--ink)}
 .tv-rec{display:inline-block;min-width:6ch;text-align:right}.tv-pct{display:inline-block;min-width:4ch;text-align:right}
 .th-tip{border-bottom:1px dotted var(--muted)}.grid th .tip::after{text-transform:none;letter-spacing:0;font-weight:500;text-align:left}.grid th .tip:hover::after,.grid th .tip:focus::after{top:calc(100% + 6px);bottom:auto}
 .grid td.tv-rank{text-align:center;font-weight:600;min-width:38px}.grid th.tv-col{text-align:center}
@@ -283,7 +285,7 @@ h1{font-size:2.1rem}h2{font-size:1.3rem}.dek{font-size:.98rem}
 background:none;border:0;padding:10px 0 0;cursor:pointer}
 /* team.html: the same style in a cool blue-grey tint, so the two pages are told apart; data colors stay */
 body.team-page{--bg:#eaeef3;--ink:#1b2a41;--ink-2:#4a5a70;--muted:#7d8a9c;--rule:#cfd7e2;--rule-2:#e3e9f0;--accent:#2f6ea8}
-@media (max-width:640px){.tv-card{padding:10px 8px 12px}.tv-seeds{grid-template-columns:repeat(14,6px)}
+@media (max-width:640px){.tv-card{padding:10px 8px 12px}.tv-wk{gap:4px}.tv-wk i{width:10px;height:10px}.tv-seeds{grid-template-columns:repeat(14,6px)}
 .tv-bar{width:26px;margin-right:4px}}
 .switch-bar{display:flex;justify-content:flex-end;margin:0 0 10px}
 .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-family:var(--mono);font-size:.76rem;color:var(--ink);user-select:none}
@@ -667,24 +669,26 @@ nav.tabs a.tab{padding:7px 9px 8px}
         '<th class="num">Playoffs</th><th>' + thTip('Seed odds', SEED_TIP) + '</th>', rows), true);
   }
 
-  function vsCell(r, real) {
-    if (!r) return '<td class="num muted">\u2014</td>';
-    var res = r[0] > r[1] ? 'pos' : r[0] < r[1] ? 'neg' : '';
-    return '<td class="num mono tv-vs' + (real ? ' tv-real' : '') + '"' + (real ? ' title="Real game this week"' : '') +
-      '><span class="' + res + '">' + r[0] + '\u2013' + r[1] + '</span></td>'; }
+  // One square per final week: green won, orange lost, grey tied; a ring marks the real game.
+  function weekStrip(r) {
+    return '<span class="tv-wk">' + r.weeks.map(function (x, k) {
+      var w = V.final_weeks[k], real = r.played.indexOf(w) >= 0;
+      if (!x) return '<i class="none" title="Week ' + w + ': no data"></i>';
+      var cls = x[0] > x[1] ? 'won' : x[0] < x[1] ? 'lost' : 'tied';
+      return '<i class="' + cls + (real ? ' real' : '') + '" title="Week ' + w + ': ' + x[0] + '\u2013' + x[1] +
+        (x[2] ? '\u2013' + x[2] : '') + (real ? ' (real game)' : '') + '"></i>'; }).join('') + '</span>'; }
 
   function vsBlock(t) {
     var info = 'This team\u2019s week totals against each other team\u2019s, as if they played every week. ' +
-      'A cell: categories won and lost that week. A box marks the real game. Record: weeks won, lost and tied. ' +
+      'Each square is one week, from week ' + V.final_weeks[0] + ' on the left: green won, orange lost, grey tied. ' +
+      'A ring marks the real game. Hover on a square to see the categories. Record: weeks won, lost and tied. ' +
       'Hardest teams first. These rows add up to the all-play record.';
     var asof = 'Data to the end of week ' + V.played;
     if (!t.vs.length) return card('Against each team' + V.new, asof, info, none('No final week yet.'), true);
-    var heads = '<th>Team</th><th class="num">Record</th>' +
-      V.final_weeks.map(function (w) { return '<th class="num">W' + w + '</th>'; }).join('');
     var rows = t.vs.map(function (r) {
-      return '<tr><td>' + label(r.opp) + '</td><td class="num">' + recBar(r.record) + '</td>' +
-        r.weeks.map(function (x, k) { return vsCell(x, r.played.indexOf(V.final_weeks[k]) >= 0); }).join('') + '</tr>'; });
-    return card('Against each team' + V.new, asof, info, table(heads, rows), true);
+      return '<tr><td>' + label(r.opp) + '</td><td class="num">' + recBar(r.record) + '</td><td>' + weekStrip(r) + '</td></tr>'; });
+    return card('Against each team' + V.new, asof, info,
+      table('<th>Team</th><th class="num">Record</th><th>Weeks ' + V.final_weeks[0] + '\u2013' + V.played + '</th>', rows), true);
   }
 
   function catsBlock(t) {
